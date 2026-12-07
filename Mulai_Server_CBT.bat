@@ -1,5 +1,6 @@
 @echo off
 chcp 65001 >nul
+setlocal enabledelayedexpansion
 title CBT Ujian Sekolah - Server Offline Windows & Android LAN
 cd /d "%~dp0"
 
@@ -29,9 +30,18 @@ if errorlevel 1 (
     )
 )
 
-echo [3/3] Menjalankan server CBT di port 5000...
-echo       Tips: Jika HP Android tidak bisa mengakses IP LAN, jalankan
-echo       "Buka_Firewall_Android_LAN.bat" (Klik Kanan -^> Run as Administrator) sekali saja.
+for /f "usebackq delims=" %%I in (`".venv\Scripts\python.exe" -c "import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.connect(('10.255.255.255',1)); print(s.getsockname()[0]); s.close()" 2^>nul`) do set "LAN_IP=%%I"
+if "%LAN_IP%"=="" set "LAN_IP=127.0.0.1"
+set "LAN_URL=http://%LAN_IP%:5000"
+
+echo [3/3] IP LAN terdeteksi otomatis sesuai jaringan saat ini:
+echo       Komputer Server : http://localhost:5000
+echo       HP Android/LAN  : %LAN_URL%
+echo %LAN_URL%| clip
+echo       (Link %LAN_URL% sudah otomatis disalin ke clipboard - tinggal Ctrl+V)
+echo.
+echo       Tips: Jika pindah Wi-Fi/Hotspot, jalankan "Cek_Link_Android_LAN.bat"
+echo             atau klik "Refresh IP" di http://localhost:5000.
 echo.
 
 start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:5000"
