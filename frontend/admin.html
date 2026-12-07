@@ -252,10 +252,18 @@
                         </div>
                     </div>
                     <div style="background:#f8fafc;padding:14px;border-radius:12px;border:1px solid #e2e8f0;">
-                        <label class="label">3. Upload & Impor File Excel (.xlsx)</label>
-                        <div style="display:flex;gap:8px;margin-bottom:8px;">
-                            <select id="importPaketId" class="select" style="flex:1;"></select>
-                            <input id="inputExcel" type="file" accept=".xlsx" style="flex:1;font-size:12px;" />
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+                            <label class="label" style="margin:0;">3. Upload &amp; Impor File Excel (.xlsx)</label>
+                            <button type="button" class="btn btn-indigo btn-sm" style="padding:3px 9px;min-height:26px;font-size:11px;" onclick="bukaTabBuatPaket()">+ Buat Paket Kelas Baru</button>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;">
+                            <select id="importPaketId" class="select"></select>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <select id="importKelasTarget" class="select" style="flex:1;min-width:160px;">
+                                    <option value="">Kelas: Ikuti Target Paket</option>
+                                </select>
+                                <input id="inputExcel" type="file" accept=".xlsx" style="flex:1;min-width:160px;font-size:12px;" />
+                            </div>
                         </div>
                         <button id="btnImportExcel" type="button" class="btn btn-emerald">Impor Soal dari Excel</button>
                         <span id="importExcelMsg" class="muted" style="margin-left:8px;"></span>
@@ -741,12 +749,20 @@
                 d.kelasList.map(k => `<option value="${esc(k.nama_kelas)}">${esc(k.nama_kelas)} [${esc(k.kode_kelas || '-')}] (${k.jumlah_siswa} siswa)</option>`).join('');
             if ([...filterSel.options].some(o => o.value === prevVal)) filterSel.value = prevVal;
 
-            // Dropdown filter kelas di Bank Soal
+            // Dropdown filter kelas di Bank Soal & target kelas impor Excel
             const filterSoalSel = document.getElementById('filterKelasSoal');
             const prevSoalKls = filterSoalSel.value || 'SEMUA';
             filterSoalSel.innerHTML = '<option value="SEMUA">Semua Kelas di Paket</option>' +
                 d.kelasList.map(k => `<option value="${esc(k.nama_kelas)}">${esc(k.nama_kelas)} [${esc(k.kode_kelas || '-')}] (${k.jumlah_soal || 0} soal)</option>`).join('');
             if ([...filterSoalSel.options].some(o => o.value === prevSoalKls)) filterSoalSel.value = prevSoalKls;
+
+            const impKlsSel = document.getElementById('importKelasTarget');
+            if (impKlsSel) {
+                const prevImpKls = impKlsSel.value || '';
+                impKlsSel.innerHTML = '<option value="">Kelas: Ikuti Target Paket</option>' +
+                    d.kelasList.map(k => `<option value="${esc(k.nama_kelas)}">Khusus Kelas: ${esc(k.nama_kelas)} [${esc(k.kode_kelas || '-')}]</option>`).join('');
+                if (prevImpKls && [...impKlsSel.options].some(o => o.value === prevImpKls)) impKlsSel.value = prevImpKls;
+            }
 
             // Dropdown hapus global soal per kelas di Panel Paket
             const delKlsSel = document.getElementById('selectHapusSoalKelas');
@@ -1347,12 +1363,21 @@
             checkHealth();
         };
 
+        window.bukaTabBuatPaket = () => {
+            document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'panelPaket'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'panelPaket'));
+            document.getElementById('paketJudulBaru')?.focus();
+        };
+
         // Impor Excel
         document.getElementById('btnImportExcel').onclick = async () => {
             const file = document.getElementById('inputExcel').files[0];
             if (!file) return alert('Pilih file Excel (.xlsx).');
             const paketId = document.getElementById('importPaketId').value;
-            const fd = new FormData(); fd.append('file', file);
+            const kelasTarget = document.getElementById('importKelasTarget')?.value || '';
+            const fd = new FormData();
+            fd.append('file', file);
+            if (kelasTarget) fd.append('kelas', kelasTarget);
             const msg = document.getElementById('importExcelMsg');
             msg.textContent = 'Mengimpor...';
             const r = await (await fetch(`/api/soal/import-excel/${paketId}`, { method: 'POST', headers: authHeaders(), body: fd })).json();
