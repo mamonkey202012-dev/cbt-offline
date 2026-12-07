@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Penilaian per TP &amp; Skor Final - CBT Offline</title>
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+
+<body>
+    <header class="topbar topbar-blue no-print">
+        <div class="container topbar-inner">
+            <div>
+                <div id="pageTitle" style="font-weight:800;font-size:16px;">Laporan Penilaian per Tujuan Pembelajaran (TP)</div>
+                <div id="pageSub" style="font-size:12px;color:#bfdbfe;">Memuat data penilaian...</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button id="btnPrint" type="button" class="btn btn-gray">Cetak / PDF</button>
+                <a id="btnBackAdmin" href="/admin.html" class="btn btn-indigo hidden">&larr; Dasbor Admin</a>
+                <button id="btnAllTp" type="button" class="btn btn-emerald hidden">Rekap Semua Siswa</button>
+                <button id="btnLogoutSiswa" type="button" class="btn btn-rose hidden">Logout &amp; Kembali ke Login</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" style="padding-top:22px;padding-bottom:44px;display:flex;flex-direction:column;gap:20px;">
+        <div id="errorBox" class="alert-err hidden"></div>
+
+        <!-- VIEW 1: LAPORAN INDIVIDU (SISWA ATAU DETAIL SISWA DARI ADMIN) -->
+        <section id="viewIndividu" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+            <div class="score-hero">
+                <div>
+                    <div id="indStatusBadge" class="badge badge-green" style="margin-bottom:8px;">UJIAN SELESAI</div>
+                    <h1 id="indJudulUjian" style="font-size:22px;font-weight:800;">-</h1>
+                    <div id="indMapel" style="font-size:13px;color:#c7d2fe;margin-top:2px;">-</div>
+                    <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;font-size:13px;">
+                        <span>Kode Unik: <b id="indKode" style="background:rgba(255,255,255,0.18);padding:3px 8px;border-radius:6px;font-family:monospace;">-</b></span>
+                        <span>Nama: <b id="indNama">-</b></span>
+                        <span>Kelas: <b id="indKelas">-</b></span>
+                    </div>
+                </div>
+                <div style="text-align:center;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);border-radius:14px;padding:16px 26px;min-width:190px;">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#e0e7ff;">Skor Final Akhir</div>
+                    <div id="indNilaiFinal" style="font-size:44px;font-weight:900;line-height:1.1;margin:4px 0;">0</div>
+                    <div id="indKategori" style="font-size:13px;font-weight:700;color:#a7f3d0;">-</div>
+                </div>
+            </div>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Skor Diperoleh</div>
+                    <div id="indSkorRaw" class="stat-val" style="color:#4338ca;">0 / 0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Jumlah TP Dinilai</div>
+                    <div id="indJumlahTp" class="stat-val" style="color:#0f766e;">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Pelanggaran</div>
+                    <div id="indPelanggaran" class="stat-val">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Waktu Selesai</div>
+                    <div id="indWaktu" class="stat-val" style="font-size:15px;margin-top:10px;color:#334155;">-</div>
+                </div>
+            </div>
+
+            <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+                <div>
+                    <h2>Rincian Penilaian Berdasarkan Ruang Lingkup Materi &amp; Tujuan Pembelajaran (TP)</h2>
+                    <p class="muted">Nilai akhir dihitung dari akumulasi skor seluruh soal dan dipetakan berdasarkan masing-masing Tujuan Pembelajaran (TP).</p>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Ruang Lingkup Materi</th>
+                                <th>Tujuan Pembelajaran (TP)</th>
+                                <th style="text-align:center;">Soal</th>
+                                <th style="text-align:center;">Skor TP</th>
+                                <th style="min-width:160px;">Capaian Nilai TP</th>
+                                <th>Kategori</th>
+                            </tr>
+                        </thead>
+                        <tbody id="indTpBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="siswaFooterActions" class="no-print hidden" style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-gray" onclick="window.print()">Cetak Laporan Hasil</button>
+                <button id="btnLogoutSiswaBottom" type="button" class="btn btn-primary">Logout &amp; Kembali ke Halaman Login</button>
+            </div>
+        </section>
+
+        <!-- VIEW 2: REKAP PENILAIAN PER TP SEMUA SISWA (MODE ADMIN/GURU) -->
+        <section id="viewAdminMatrix" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+            <div class="card no-print" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;">
+                <div style="display:flex;flex-wrap:wrap;gap:12px;flex:1;">
+                    <div style="min-width:240px;flex:1;">
+                        <label class="label">Pilih Paket Ujian</label>
+                        <select id="selPaketTp" class="select"></select>
+                    </div>
+                    <div style="min-width:170px;">
+                        <label class="label">Filter Kelas</label>
+                        <select id="selKelasTp" class="select">
+                            <option value="SEMUA">Semua Kelas</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="btnExportTp" type="button" class="btn btn-emerald">Export Penilaian per TP (.xlsx)</button>
+                    <button id="btnRefreshTp" type="button" class="btn btn-indigo">Refresh</button>
+                </div>
+            </div>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Total Peserta</div>
+                    <div id="statTotal" class="stat-val">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Rata-rata Skor Final</div>
+                    <div id="statAvg" class="stat-val" style="color:#4338ca;">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Skor Final Tertinggi</div>
+                    <div id="statMax" class="stat-val" style="color:#059669;">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Skor Final Terendah</div>
+                    <div id="statMin" class="stat-val" style="color:#dc2626;">0</div>
+                </div>
+            </div>
+
+            <!-- RINGKASAN CAPAIAN PER TP -->
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <h3>Ringkasan Capaian Rata-rata per Ruang Lingkup Materi / Tujuan Pembelajaran (TP)</h3>
+                    <p id="matrixPaketInfo" class="muted">-</p>
+                </div>
+                <div id="tpSummaryCards" class="grid-2"></div>
+            </div>
+
+            <!-- MATRIKS NILAI SISWA PER TP + SKOR FINAL -->
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <h3>Daftar Penilaian Siswa per TP &amp; Skor Final Akhir</h3>
+                    <p class="muted">Setiap baris terikat pada <b>Kode Unik</b> siswa agar nilai tidak tertukar. Klik <b>Detail</b> untuk membuka rapor per TP tiap siswa.</p>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead id="matrixHead"></thead>
+                        <tbody id="matrixBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const mode = params.get('mode') || '';
+        const sesiIdParam = params.get('sesi_id') || '';
+        const adminToken = sessionStorage.getItem('cbt_admin_token');
+
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        const authHeaders = () => ({ 'Authorization': 'Bearer ' + adminToken });
+
+        function badgeForKat(kat) {
+            if (kat === 'Sangat Baik') return 'badge-green';
+            if (kat === 'Baik') return 'badge-blue';
+            if (kat === 'Cukup') return 'badge-amber';
+            return 'badge-red';
+        }
+        function barColor(val) {
+            const n = Number(val || 0);
+            if (n >= 85) return '#059669';
+            if (n >= 75) return '#2563eb';
+            if (n >= 60) return '#d97706';
+            return '#dc2626';
+        }
+        function fmtTime(iso) {
+            if (!iso) return '-';
+            try { return new Date(iso).toLocaleString('id-ID'); } catch (_) { return iso; }
+        }
+        function showError(msg) {
+            const box = document.getElementById('errorBox');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function renderIndividu(h, isAdminView) {
+            document.getElementById('viewIndividu').classList.remove('hidden');
+            document.getElementById('viewAdminMatrix').classList.add('hidden');
+
+            document.getElementById('pageTitle').textContent = 'Laporan Hasil Ujian & Penilaian per TP';
+            document.getElementById('pageSub').textContent = `${h.siswa.nama_lengkap} (${h.siswa.kode_unik || h.siswa.nisn}) • ${h.siswa.kelas}`;
+
+            document.getElementById('indStatusBadge').textContent = h.status === 'SELESAI' ? 'UJIAN SELESAI' : h.status;
+            document.getElementById('indJudulUjian').textContent = h.paket.judul_ujian;
+            document.getElementById('indMapel').textContent = `${h.paket.mapel} (${h.paket.kode_ujian || ''})`;
+            document.getElementById('indKode').textContent = h.siswa.kode_unik || '-';
+            document.getElementById('indNama').textContent = h.siswa.nama_lengkap;
+            document.getElementById('indKelas').textContent = h.siswa.kelas;
+            document.getElementById('indNilaiFinal').textContent = h.nilai_final;
+            document.getElementById('indKategori').textContent = `Kategori: ${h.kategori_final}`;
+
+            document.getElementById('indSkorRaw').textContent = `${h.skor_akhir} / ${h.skor_maksimal}`;
+            document.getElementById('indJumlahTp').textContent = (h.rekap_tp || []).length;
+            const pelEl = document.getElementById('indPelanggaran');
+            pelEl.textContent = h.jumlah_pelanggaran || 0;
+            pelEl.style.color = (h.jumlah_pelanggaran || 0) > 0 ? '#dc2626' : '#059669';
+            document.getElementById('indWaktu').textContent = fmtTime(h.waktu_selesai);
+
+            const tbody = document.getElementById('indTpBody');
+            const list = h.rekap_tp || [];
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;">Belum ada data pembagian TP pada paket ini.</td></tr>';
+            } else {
+                tbody.innerHTML = list.map((tp, i) => `
+                    <tr>
+                        <td><b>${i + 1}</b></td>
+                        <td><span class="badge badge-blue">${esc(tp.ruang_lingkup)}</span></td>
+                        <td><b>${esc(tp.tujuan_pembelajaran)}</b></td>
+                        <td style="text-align:center;">${tp.jumlah_soal}</td>
+                        <td style="text-align:center;font-weight:700;">${tp.skor_diperoleh} / ${tp.skor_maksimal}</td>
+                        <td>
+                            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-bottom:4px;">
+                                <span>${tp.nilai_tp}%</span>
+                                <span class="muted">Benar penuh: ${tp.benar_penuh}/${tp.jumlah_soal}</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width:${Math.min(100, tp.nilai_tp)}%;background:${barColor(tp.nilai_tp)};"></div>
+                            </div>
+                        </td>
+                        <td><span class="badge ${badgeForKat(tp.kategori)}">${esc(tp.kategori)}</span></td>
+                    </tr>
+                `).join('');
+            }
+
+            if (isAdminView) {
+                document.getElementById('btnBackAdmin').classList.remove('hidden');
+                document.getElementById('btnAllTp').classList.remove('hidden');
+            } else {
+                document.getElementById('btnLogoutSiswa').classList.remove('hidden');
+                document.getElementById('siswaFooterActions').classList.remove('hidden');
+            }
+        }
+
+        async function loadAdminMatrix(paketId = '', kelas = 'SEMUA') {
+            document.getElementById('viewIndividu').classList.add('hidden');
+            document.getElementById('viewAdminMatrix').classList.remove('hidden');
+            document.getElementById('btnBackAdmin').classList.remove('hidden');
+            document.getElementById('btnAllTp').classList.add('hidden');
+
+            const qs = new URLSearchParams();
+            if (paketId) qs.set('paket_id', paketId);
+            if (kelas && kelas !== 'SEMUA') qs.set('kelas', kelas);
+
+            const res = await fetch('/api/admin/penilaian-tp' + (qs.toString() ? '?' + qs.toString() : ''), { headers: authHeaders() });
+            const d = await res.json();
+            if (!d.success) { showError(d.message || 'Gagal memuat data penilaian TP.'); return; }
+
+            document.getElementById('pageTitle').textContent = 'Penilaian Berdasarkan Tujuan Pembelajaran (TP) & Skor Final';
+            document.getElementById('pageSub').textContent = d.selectedPaket
+                ? `${d.selectedPaket.judul_ujian} • ${d.selectedPaket.mapel}`
+                : 'Belum ada paket ujian';
+
+            const selPaket = document.getElementById('selPaketTp');
+            selPaket.innerHTML = d.paketList.map(p =>
+                `<option value="${p.id}" ${d.selectedPaket && p.id === d.selectedPaket.id ? 'selected' : ''}>${esc(p.judul_ujian)} (${esc(p.kode_ujian)})</option>`
+            ).join('');
+
+            const selKelas = document.getElementById('selKelasTp');
+            selKelas.innerHTML = '<option value="SEMUA">Semua Kelas</option>' +
+                d.kelasList.map(k => `<option value="${esc(k)}" ${k === kelas ? 'selected' : ''}>${esc(k)}</option>`).join('');
+
+            document.getElementById('statTotal').textContent = d.ringkasan.total_peserta;
+            document.getElementById('statAvg').textContent = d.ringkasan.rata_rata_final;
+            document.getElementById('statMax').textContent = d.ringkasan.nilai_tertinggi;
+            document.getElementById('statMin').textContent = d.ringkasan.nilai_terendah;
+
+            document.getElementById('matrixPaketInfo').textContent = d.selectedPaket
+                ? `Paket: ${d.selectedPaket.judul_ujian} (${d.selectedPaket.mapel}) • Total ${d.tpColumns.length} Tujuan Pembelajaran`
+                : '-';
+
+            const tpCards = document.getElementById('tpSummaryCards');
+            if (!d.tpColumns.length) {
+                tpCards.innerHTML = '<div class="muted">Belum ada soal / TP di paket ini.</div>';
+            } else {
+                tpCards.innerHTML = d.tpColumns.map(c => `
+                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                            <span class="badge badge-blue">${esc(c.kode_kolom)} &bull; ${esc(c.ruang_lingkup)}</span>
+                            <span style="font-weight:800;font-size:15px;color:${barColor(c.rata_rata)};">${c.rata_rata}%</span>
+                        </div>
+                        <div style="font-weight:700;font-size:13px;margin-bottom:8px;">${esc(c.tujuan_pembelajaran)}</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width:${Math.min(100, c.rata_rata)}%;background:${barColor(c.rata_rata)};"></div>
+                        </div>
+                        <div class="muted" style="margin-top:6px;">${c.jumlah_soal} Soal &bull; Bobot Maks: ${c.skor_maksimal}</div>
+                    </div>
+                `).join('');
+            }
+
+            const thead = document.getElementById('matrixHead');
+            thead.innerHTML = `
+                <tr>
+                    <th>Kode Unik</th>
+                    <th>Nama Siswa</th>
+                    <th>Kelas</th>
+                    <th>Status</th>
+                    ${d.tpColumns.map(c => `<th title="${esc(c.tujuan_pembelajaran)}" style="text-align:center;">${esc(c.kode_kolom)}<div style="font-weight:600;text-transform:none;font-size:10px;color:#64748b;">${esc(c.ruang_lingkup)}</div></th>`).join('')}
+                    <th style="text-align:center;">Skor Total</th>
+                    <th style="text-align:center;">Skor Final</th>
+                    <th>Kategori</th>
+                    <th class="no-print">Detail</th>
+                </tr>
+            `;
+
+            const tbody = document.getElementById('matrixBody');
+            if (!d.rows.length) {
+                tbody.innerHTML = `<tr><td colspan="${8 + d.tpColumns.length}" style="text-align:center;color:#64748b;">Belum ada peserta ujian pada filter ini.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = d.rows.map(r => {
+                const stCls = r.status === 'SELESAI' ? 'badge-green' : (r.status === 'TERKUNCI' ? 'badge-red' : 'badge-blue');
+                return `
+                    <tr>
+                        <td><span class="code-pill">${esc(r.kode_unik)}</span></td>
+                        <td><b>${esc(r.nama_siswa)}</b><div class="muted">${esc(r.nisn)}</div></td>
+                        <td>${esc(r.kelas)}</td>
+                        <td><span class="badge ${stCls}">${esc(r.status)}</span></td>
+                        ${d.tpColumns.map(c => {
+                            const item = r.tp_map[c.key];
+                            const val = item ? item.nilai_tp : 0;
+                            return `<td style="text-align:center;font-weight:700;color:${barColor(val)};">${val}%</td>`;
+                        }).join('')}
+                        <td style="text-align:center;font-weight:700;">${r.skor_akhir} / ${r.skor_maksimal}</td>
+                        <td style="text-align:center;font-weight:900;font-size:16px;color:#4338ca;">${r.nilai_final}</td>
+                        <td><span class="badge ${badgeForKat(r.kategori_final)}">${esc(r.kategori_final)}</span></td>
+                        <td class="no-print"><a class="btn btn-indigo btn-sm" href="/hasil.html?mode=admin&sesi_id=${r.sesi_id}">Rapor TP</a></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function doStudentLogout() {
+            sessionStorage.removeItem('cbt_last_hasil');
+            sessionStorage.removeItem('cbt_student_token');
+            window.location.href = '/login.html';
+        }
+
+        document.getElementById('btnPrint').onclick = () => window.print();
+        document.getElementById('btnLogoutSiswa').onclick = doStudentLogout;
+        document.getElementById('btnLogoutSiswaBottom').onclick = doStudentLogout;
+        document.getElementById('btnAllTp').onclick = () => { window.location.href = '/hasil.html?mode=admin'; };
+
+        document.getElementById('selPaketTp').onchange = () => {
+            loadAdminMatrix(document.getElementById('selPaketTp').value, document.getElementById('selKelasTp').value);
+        };
+        document.getElementById('selKelasTp').onchange = () => {
+            loadAdminMatrix(document.getElementById('selPaketTp').value, document.getElementById('selKelasTp').value);
+        };
+        document.getElementById('btnRefreshTp').onclick = () => {
+            loadAdminMatrix(document.getElementById('selPaketTp').value, document.getElementById('selKelasTp').value);
+        };
+        document.getElementById('btnExportTp').onclick = () => {
+            const pid = document.getElementById('selPaketTp').value || '';
+            const kls = document.getElementById('selKelasTp').value || 'SEMUA';
+            window.location.href = `/api/admin/export-nilai-tp?paket_id=${encodeURIComponent(pid)}&kelas=${encodeURIComponent(kls)}&token=${encodeURIComponent(adminToken)}`;
+        };
+
+        async function init() {
+            if (mode === 'admin') {
+                if (!adminToken) { window.location.href = '/login.html'; return; }
+                if (sesiIdParam) {
+                    const res = await fetch(`/api/admin/hasil/${encodeURIComponent(sesiIdParam)}`, { headers: authHeaders() });
+                    const d = await res.json();
+                    if (!d.success) { showError(d.message || 'Sesi tidak ditemukan.'); return; }
+                    renderIndividu(d.hasil, true);
+                } else {
+                    loadAdminMatrix(params.get('paket_id') || '', params.get('kelas') || 'SEMUA');
+                }
+                return;
+            }
+
+            // Mode Siswa (setelah selesai ujian)
+            const raw = sessionStorage.getItem('cbt_last_hasil');
+            if (!raw) {
+                showError('Data hasil ujian tidak ditemukan. Silakan kembali ke halaman login.');
+                document.getElementById('btnLogoutSiswa').classList.remove('hidden');
+                return;
+            }
+            try {
+                const hasil = JSON.parse(raw);
+                renderIndividu(hasil, false);
+            } catch (_) {
+                showError('Gagal membaca data hasil ujian.');
+                document.getElementById('btnLogoutSiswa').classList.remove('hidden');
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

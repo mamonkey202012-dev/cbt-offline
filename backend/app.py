@@ -1,0 +1,57 @@
+import os
+import socket
+from flask import Flask, send_from_directory, redirect
+from db import init_db, BASE_DIR, UPLOAD_DIR
+from handlers.auth import auth_bp
+from handlers.soal_excel import soal_bp
+from handlers.ujian import ujian_bp
+from handlers.monitoring import mon_bp
+from handlers.siswa import siswa_bp
+
+FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
+
+app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # Maks 50MB untuk upload massal gambar
+
+# Inisialisasi SQLite WAL & Seed Data Awal
+init_db()
+
+# Registrasi Blueprints API
+app.register_blueprint(auth_bp)
+app.register_blueprint(soal_bp)
+app.register_blueprint(ujian_bp)
+app.register_blueprint(mon_bp)
+app.register_blueprint(siswa_bp)
+
+
+@app.route("/")
+def index():
+    return redirect("/login.html")
+
+
+@app.route("/uploads/soal_images/<path:filename>")
+def serve_uploaded_image(filename):
+    return send_from_directory(UPLOAD_DIR, filename)
+
+
+def get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+if __name__ == "__main__":
+    local_ip = get_local_ip()
+    print("=" * 62)
+    print("  CBT UJIAN SEKOLAH — SERVER 100% OFFLINE SIAP DIGUNAKAN")
+    print("=" * 62)
+    print(f"  Akses di komputer ini : http://localhost:5000")
+    print(f"  Akses dari HP/Chromebook Siswa (1 jaringan Wi-Fi/LAN):")
+    print(f"  >>>  http://{local_ip}:5000  <<<")
+    print("=" * 62)
+    app.run(host="0.0.0.0", port=5000, threaded=True, debug=False)

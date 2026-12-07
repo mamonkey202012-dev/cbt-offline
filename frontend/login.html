@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Login - CBT Ujian Sekolah (Offline LAN)</title>
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+
+<body
+    style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:16px;">
+    <div class="card" style="max-width:420px;width:100%;padding:0;overflow:hidden;">
+        <div style="background:#1e3a8a;color:#fff;padding:24px;text-align:center;">
+            <div style="font-size:22px;font-weight:800;">CBT Ujian Sekolah</div>
+            <div style="font-size:12px;color:#bfdbfe;margin-top:4px;">Mode Server Lokal 100% Offline • SQLite WAL</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #e2e8f0;">
+            <button id="tabSiswa" class="nav-tab active" style="text-align:center;">Login Siswa</button>
+            <button id="tabAdmin" class="nav-tab" style="text-align:center;">Login Guru / Admin</button>
+        </div>
+
+        <div id="alertBox" class="alert-err hidden" style="margin:16px 20px 0;"></div>
+
+        <!-- Form Siswa -->
+        <form id="formSiswa" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+            <div>
+                <label class="label">Kode Unik Siswa / NISN</label>
+                <input id="siswaNisn" class="input" required placeholder="Contoh: SW-7K4M9X atau 0081234567" />
+            </div>
+            <div>
+                <label class="label">Password</label>
+                <input id="siswaPass" type="password" class="input" required placeholder="Contoh: 123456" />
+            </div>
+            <div>
+                <label class="label">Token Ujian (6 Karakter)</label>
+                <input id="siswaToken" class="input" required maxlength="6" placeholder="Contoh: CBT123"
+                    style="text-transform:uppercase;letter-spacing:3px;font-weight:700;" />
+            </div>
+            <button id="btnSiswa" type="submit" class="btn btn-primary btn-full">Masuk ke Ruang Ujian</button>
+        </form>
+
+        <!-- Form Admin -->
+        <form id="formAdmin" class="hidden" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+            <div>
+                <label class="label">Username Admin / Guru</label>
+                <input id="adminUser" class="input" required placeholder="Contoh: admin" />
+            </div>
+            <div>
+                <label class="label">Password</label>
+                <input id="adminPass" type="password" class="input" required placeholder="Contoh: admin123" />
+            </div>
+            <button id="btnAdmin" type="submit" class="btn btn-indigo btn-full">Masuk ke Dasbor Admin</button>
+        </form>
+    </div>
+
+    <script>
+        const tabSiswa = document.getElementById('tabSiswa');
+        const tabAdmin = document.getElementById('tabAdmin');
+        const formSiswa = document.getElementById('formSiswa');
+        const formAdmin = document.getElementById('formAdmin');
+        const alertBox = document.getElementById('alertBox');
+
+        function showErr(m) { alertBox.textContent = m; alertBox.classList.remove('hidden'); }
+        function hideErr() { alertBox.classList.add('hidden'); }
+
+        tabSiswa.onclick = () => {
+            hideErr(); formSiswa.classList.remove('hidden'); formAdmin.classList.add('hidden');
+            tabSiswa.classList.add('active'); tabAdmin.classList.remove('active');
+        };
+        tabAdmin.onclick = () => {
+            hideErr(); formAdmin.classList.remove('hidden'); formSiswa.classList.add('hidden');
+            tabAdmin.classList.add('active'); tabSiswa.classList.remove('active');
+        };
+
+        formSiswa.onsubmit = async (e) => {
+            e.preventDefault(); hideErr();
+            const res = await fetch('/api/auth/login-siswa', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nisn: document.getElementById('siswaNisn').value,
+                    password: document.getElementById('siswaPass').value,
+                    token_ujian: document.getElementById('siswaToken').value.toUpperCase()
+                })
+            });
+            const data = await res.json();
+            if (!data.success) return showErr(data.message);
+            sessionStorage.setItem('cbt_student_token', data.token);
+            window.location.href = '/ujian.html';
+        };
+
+        formAdmin.onsubmit = async (e) => {
+            e.preventDefault(); hideErr();
+            const res = await fetch('/api/auth/login-admin', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: document.getElementById('adminUser').value,
+                    password: document.getElementById('adminPass').value
+                })
+            });
+            const data = await res.json();
+            if (!data.success) return showErr(data.message);
+            sessionStorage.setItem('cbt_admin_token', data.token);
+            window.location.href = '/admin.html';
+        };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,16 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Runtime Database & Uploaded Images
+database/*.db
+database/*.db-shm
+database/*.db-wal
+uploads/
+
+# OS & Temp
+.DS_Store
+Thumbs.db
+*.log
