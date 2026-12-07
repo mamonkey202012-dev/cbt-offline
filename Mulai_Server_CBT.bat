@@ -30,14 +30,14 @@ if errorlevel 1 (
     )
 )
 
-for /f "usebackq delims=" %%I in (`".venv\Scripts\python.exe" -c "import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.connect(('10.255.255.255',1)); print(s.getsockname()[0]); s.close()" 2^>nul`) do set "LAN_IP=%%I"
+for /f "usebackq delims=" %%I in (`".venv\Scripts\python.exe" backend\get_ip.py 2^>nul`) do set "LAN_IP=%%I"
 if "%LAN_IP%"=="" set "LAN_IP=127.0.0.1"
 set "LAN_URL=http://%LAN_IP%:5000"
 
 echo [3/3] IP LAN terdeteksi otomatis sesuai jaringan saat ini:
 echo       Komputer Server : http://localhost:5000
 echo       HP Android/LAN  : %LAN_URL%
-echo %LAN_URL%| clip
+echo %LAN_URL%| clip 2>nul
 echo       (Link %LAN_URL% sudah otomatis disalin ke clipboard - tinggal Ctrl+V)
 echo.
 echo       Tips: Jika pindah Wi-Fi/Hotspot, jalankan "Cek_Link_Android_LAN.bat"
