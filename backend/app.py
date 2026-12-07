@@ -88,4 +88,12 @@ if __name__ == "__main__":
     print(f"  Akses dari HP/Chromebook Siswa (1 jaringan Wi-Fi/LAN):")
     print(f"  >>>  http://{local_ip}:5000  <<<")
     print("=" * 62)
-    app.run(host="0.0.0.0", port=5000, threaded=True, debug=False)
+    try:
+        from waitress import serve
+        print("  Engine Server : Waitress Production WSGI (32 Threads, Maks 200 Koneksi)")
+        print("=" * 62)
+        serve(app, host="0.0.0.0", port=5000, threads=32, connection_limit=200, backlog=2048)
+    except ImportError:
+        print("  Engine Server : Flask Threaded (Fallback)")
+        print("=" * 62)
+        app.run(host="0.0.0.0", port=5000, threaded=True, debug=False)

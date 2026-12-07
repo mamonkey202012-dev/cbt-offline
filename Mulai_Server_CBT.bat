@@ -19,9 +19,9 @@ if not exist ".venv\Scripts\python.exe" (
     )
 )
 
-".venv\Scripts\python.exe" -c "import flask, openpyxl" >nul 2>&1
+".venv\Scripts\python.exe" -c "import flask, openpyxl, waitress" >nul 2>&1
 if errorlevel 1 (
-    echo [2/3] Menginstal dependensi backend (Flask, OpenPyXL, Werkzeug)...
+    echo [2/3] Menginstal dependensi backend (Flask, OpenPyXL, Werkzeug, Waitress)...
     ".venv\Scripts\pip.exe" install -r backend\requirements.txt
     if errorlevel 1 (
         echo [ERROR] Gagal menginstal dependensi. Pastikan koneksi internet aktif saat instalasi pertama.

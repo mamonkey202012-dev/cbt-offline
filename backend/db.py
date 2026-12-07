@@ -93,10 +93,9 @@ class _ClosingConnection(sqlite3.Connection):
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH, timeout=5.0, check_same_thread=False, factory=_ClosingConnection)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0, check_same_thread=False, factory=_ClosingConnection)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode = WAL;")
-    conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA busy_timeout = 15000;")
     conn.execute("PRAGMA synchronous = NORMAL;")
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
@@ -107,6 +106,7 @@ def init_db():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
 
     with get_db() as conn:
+        conn.execute("PRAGMA journal_mode = WAL;")
         with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
             conn.executescript(f.read())
 
