@@ -1,6 +1,6 @@
 import os
 import socket
-from flask import Flask, send_from_directory, redirect
+from flask import Flask, send_from_directory, redirect, jsonify, request
 from db import init_db, BASE_DIR, UPLOAD_DIR
 from handlers.auth import auth_bp
 from handlers.soal_excel import soal_bp
@@ -43,6 +43,40 @@ def get_local_ip():
         return ip
     except Exception:
         return "127.0.0.1"
+
+
+def get_all_lan_ips():
+    """Deteksi IP utama + seluruh IPv4 lokal aktif secara real-time (otomatis berubah saat pindah Wi-Fi/Hotspot)."""
+    ips = []
+    primary = get_local_ip()
+    if primary and primary != "127.0.0.1":
+        ips.append(primary)
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and not ip.startswith("169.254.") and ip not in ips:
+                ips.append(ip)
+    except Exception:
+        pass
+    if not ips:
+        ips.append("127.0.0.1")
+    return ips
+
+
+@app.route("/api/network-info", methods=["GET"])
+def network_info():
+    port = request.host.split(":")[1] if ":" in request.host else "5000"
+    ips = get_all_lan_ips()
+    urls = [f"http://{ip}:{port}" for ip in ips]
+    return jsonify({
+        "success": True,
+        "hostname": socket.gethostname(),
+        "primary_ip": ips[0],
+        "primary_url": urls[0],
+        "localhost_url": f"http://localhost:{port}",
+        "all_urls": urls,
+    })
 
 
 if __name__ == "__main__":
