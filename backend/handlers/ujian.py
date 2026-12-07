@@ -2,7 +2,7 @@ import json
 import random
 from datetime import datetime
 from flask import Blueprint, request, jsonify
-from db import get_db
+from db import get_db, soal_matches_kelas
 from handlers.auth import require_role
 
 ujian_bp = Blueprint("ujian_bp", __name__, url_prefix="/api/ujian")
@@ -20,7 +20,7 @@ def kategori_nilai(nilai_100):
 
 
 def get_soal_for_student(conn, paket_id, student_kelas, student_kode_kelas="", with_kunci=True):
-    """Ambil soal pada paket yang fokus pada kode unik kelas / kelas siswa (soal kelas lain tidak ikut masuk)."""
+    """Ambil soal pada paket yang fokus pada kode unik kelas / kelas siswa (mendukung paket multi-kelas seperti VIA, VIB)."""
     cols = "id, tipe_soal, kunci_json, bobot_skor, ruang_lingkup, tujuan_pembelajaran, kelas, kode_kelas" if with_kunci else "id, tipe_soal, pertanyaan, gambar_url, opsi_json, ruang_lingkup, tujuan_pembelajaran, kelas, kode_kelas"
     kls = str(student_kelas or "").strip()
     kk = str(student_kode_kelas or "").strip()
@@ -31,21 +31,14 @@ def get_soal_for_student(conn, paket_id, student_kelas, student_kode_kelas="", w
         ).fetchone()
         if krow and krow["kode_kelas"]:
             kk = str(krow["kode_kelas"]).strip()
-    return conn.execute(
-        f"""
-        SELECT {cols}
-        FROM bank_soal
-        WHERE paket_id = ?
-          AND (
-            (TRIM(COALESCE(kode_kelas, '')) = '' AND TRIM(COALESCE(kelas, '')) = '')
-            OR UPPER(TRIM(COALESCE(kelas, ''))) = 'SEMUA'
-            OR (TRIM(COALESCE(kode_kelas, '')) != '' AND UPPER(TRIM(kode_kelas)) = UPPER(?))
-            OR (TRIM(COALESCE(kelas, '')) != '' AND UPPER(TRIM(kelas)) = UPPER(?))
-          )
-        ORDER BY id ASC
-        """,
-        (paket_id, kk, kls),
+    all_rows = conn.execute(
+        f"SELECT {cols} FROM bank_soal WHERE paket_id = ? ORDER BY id ASC",
+        (paket_id,),
     ).fetchall()
+    return [
+        r for r in all_rows
+        if soal_matches_kelas(r["kelas"], r["kode_kelas"], kls, kk, allow_universal=True)
+    ]
 
 
 def _hitung_penilaian_tp(soal_rows, answers_map):

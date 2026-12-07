@@ -59,6 +59,49 @@ def ensure_kelas(conn, nama_kelas):
     return clean, kode
 
 
+def resolve_kelas_list(conn, kelas_input):
+    """Ubah string/list kelas (misal 'VIA, VIB' atau ['VIA', 'VIB'] atau 'SEMUA') menjadi (kelas_str, kode_kelas_str)."""
+    if isinstance(kelas_input, (list, tuple)):
+        raw_items = [str(x or "").strip() for x in kelas_input if str(x or "").strip()]
+    else:
+        raw_items = [x.strip() for x in str(kelas_input or "").split(",") if x.strip()]
+
+    if not raw_items or any(x.upper() == "SEMUA" for x in raw_items):
+        return "SEMUA", ""
+
+    names, codes = [], []
+    seen = set()
+    for item in raw_items:
+        if item == "-":
+            continue
+        nama, kode = ensure_kelas(conn, item)
+        if nama and nama.upper() not in seen:
+            seen.add(nama.upper())
+            names.append(nama)
+            if kode:
+                codes.append(kode)
+    if not names:
+        return "SEMUA", ""
+    return ", ".join(names), ",".join(codes)
+
+
+def soal_matches_kelas(soal_kelas, soal_kode_kelas, target_kelas, target_kode_kelas="", allow_universal=False):
+    """Cek kecocokan eksak antara tag kelas/kode_kelas soal (bisa multi-kelas dipisah koma) dengan 1 kelas target."""
+    sk_list = [x.strip().upper() for x in str(soal_kelas or "").split(",") if x.strip()]
+    skk_list = [x.strip().upper() for x in str(soal_kode_kelas or "").split(",") if x.strip()]
+
+    if allow_universal and ((not sk_list and not skk_list) or "SEMUA" in sk_list):
+        return True
+
+    tk = str(target_kelas or "").strip().upper()
+    tkk = str(target_kode_kelas or "").strip().upper()
+    if tkk and tkk in skk_list:
+        return True
+    if tk and tk in sk_list:
+        return True
+    return False
+
+
 def sync_tp(conn, paket_id, ruang_lingkup, tujuan_pembelajaran):
     """Sinkronkan ruang lingkup materi & tujuan pembelajaran ke tabel master tujuan_pembelajaran."""
     rl = str(ruang_lingkup or "").strip()

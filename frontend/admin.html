@@ -388,15 +388,16 @@
                         <label class="label">Judul Ujian *</label>
                         <input id="paketJudulBaru" class="input" required placeholder="Contoh: PAS Matematika Kelas 5" />
                     </div>
-                    <div class="grid-2" style="gap:10px;">
-                        <div>
-                            <label class="label">Mata Pelajaran *</label>
-                            <input id="paketMapelBaru" class="input" required placeholder="Contoh: Matematika" />
+                    <div>
+                        <label class="label">Mata Pelajaran *</label>
+                        <input id="paketMapelBaru" class="input" required placeholder="Contoh: Matematika / IPAS" />
+                    </div>
+                    <div>
+                        <label class="label">Pilih Kelas Target (Bisa Centang Lebih dari 1, misal VIA &amp; VIB) *</label>
+                        <div id="paketKelasChecklist" class="chip-list" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+                            <span class="muted">Memuat daftar kelas...</span>
                         </div>
-                        <div>
-                            <label class="label">Kelas Target *</label>
-                            <input id="paketKelasBaru" list="kelasDatalist" class="input" required placeholder="Misal: Kelas 5 atau Kelas 6" />
-                        </div>
+                        <input id="paketKelasBaruExtra" class="input" style="margin-top:6px;" placeholder="Atau ketik kelas baru (opsional, pisah koma)" />
                     </div>
                     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
                         <div style="flex:1;min-width:120px;">
@@ -433,6 +434,46 @@
             </div>
         </section>
     </main>
+
+    <!-- MODAL EDIT PAKET / UBAH KELAS TARGET -->
+    <div id="editPaketModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 style="margin-bottom:4px;">Edit Paket &amp; Ubah Kelas Target</h3>
+            <p class="muted" style="margin-bottom:12px;">Pindahkan paket beserta soal-soalnya ke kelas yang diinginkan (bisa pilih lebih dari 1 kelas, misal <b>VIA</b> dan <b>VIB</b>).</p>
+            <div id="editPaketErr" class="alert-err hidden" style="margin-bottom:10px;"></div>
+            <form id="formEditPaket" style="display:flex;flex-direction:column;gap:10px;">
+                <input id="editPaketId" type="hidden" />
+                <div>
+                    <label class="label">Judul Ujian *</label>
+                    <input id="editPaketJudul" class="input" required />
+                </div>
+                <div class="grid-2" style="gap:10px;">
+                    <div>
+                        <label class="label">Mata Pelajaran *</label>
+                        <input id="editPaketMapel" class="input" required />
+                    </div>
+                    <div>
+                        <label class="label">Durasi (Menit)</label>
+                        <input id="editPaketDurasi" type="number" min="5" value="60" class="input" />
+                    </div>
+                </div>
+                <div>
+                    <label class="label">Centang Kelas Target *</label>
+                    <div id="editPaketKelasChecklist" class="chip-list" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;max-height:160px;overflow-y:auto;"></div>
+                </div>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                    <input id="editPaketAcak" type="checkbox" checked /> Acak Urutan Soal
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#065f46;cursor:pointer;">
+                    <input id="editPaketSyncSoal" type="checkbox" checked /> Pindahkan semua soal di paket ini ke kelas terpilih
+                </label>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+                    <button id="btnCancelEditPaket" type="button" class="btn btn-gray">Batal</button>
+                    <button type="submit" class="btn btn-indigo">Simpan Perubahan Paket</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- MODAL INFO LINK JARINGAN LAN / ANDROID -->
     <div id="netInfoModal" class="modal-backdrop hidden">
@@ -518,6 +559,8 @@
         const authHeaders = () => ({ 'Authorization': 'Bearer ' + token });
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         let siswaCache = [];
+        let paketCache = [];
+        let kelasCache = [];
 
         async function init() {
             const meRes = await fetch('/api/auth/me', { headers: authHeaders() });
@@ -572,6 +615,7 @@
         async function loadDashboard() {
             const res = await fetch('/api/admin/dashboard', { headers: authHeaders() });
             const d = await res.json();
+            paketCache = d.paketList || [];
 
             // Dropdown paket (sinkron antara panel TP, impor Excel, dan form manual)
             const opts = d.paketList.map(p => `<option value="${p.id}">${esc(p.judul_ujian)} • ${esc(p.kelas_target)}${p.kode_kelas ? ' [' + esc(p.kode_kelas) + ']' : ''} (${p.jumlah_soal || 0} soal)</option>`).join('');
@@ -606,7 +650,10 @@
             </div>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #f1f5f9;">
-            <button class="btn btn-primary btn-sm" onclick="bukaBankSoalPaket(${p.id})">Kelola Soal (${p.jumlah_soal || 0})</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="bukaBankSoalPaket(${p.id})">Kelola Soal (${p.jumlah_soal || 0})</button>
+              <button class="btn btn-indigo btn-sm" onclick="openEditPaket(${p.id})">Edit / Ubah Kelas</button>
+            </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-rose btn-sm" onclick="hapusSemuaSoalPaket(${p.id}, '${esc(p.judul_ujian)}')">Hapus Semua Soal</button>
               <button class="btn btn-gray btn-sm" onclick="hapusPaket(${p.id}, '${esc(p.judul_ujian)}')">Hapus Paket</button>
@@ -665,6 +712,25 @@
             const res = await fetch('/api/siswa/kelas', { headers: authHeaders() });
             const d = await res.json();
             if (!d.success) return;
+            kelasCache = d.kelasList || [];
+
+            // Checklist kelas untuk form Buat Paket Baru
+            const chkWrap = document.getElementById('paketKelasChecklist');
+            if (chkWrap) {
+                const prevChecked = new Set([...chkWrap.querySelectorAll('input:checked')].map(i => i.value));
+                chkWrap.innerHTML = kelasCache.map(k => `
+                    <label class="kelas-chip" style="cursor:pointer;">
+                        <input type="checkbox" value="${esc(k.nama_kelas)}" ${prevChecked.has(k.nama_kelas) ? 'checked' : ''} />
+                        <span>${esc(k.nama_kelas)}</span>
+                        <span style="font-family:monospace;font-size:11px;color:#3730a3;">${esc(k.kode_kelas || '')}</span>
+                    </label>
+                `).join('') + `
+                    <label class="kelas-chip" style="cursor:pointer;background:#eef2ff;border-color:#c7d2fe;">
+                        <input type="checkbox" value="SEMUA" ${prevChecked.has('SEMUA') ? 'checked' : ''} />
+                        <span>SEMUA KELAS</span>
+                    </label>
+                `;
+            }
 
             const datalist = document.getElementById('kelasDatalist');
             datalist.innerHTML = d.kelasList.map(k => `<option value="${esc(k.nama_kelas)}"></option>`).join('');
@@ -1085,13 +1151,25 @@
             e.preventDefault();
             const errBox = document.getElementById('paketFormErr');
             errBox.classList.add('hidden');
+
+            const selected = [...document.querySelectorAll('#paketKelasChecklist input:checked')].map(i => i.value);
+            const extraRaw = (document.getElementById('paketKelasBaruExtra')?.value || '').trim();
+            if (extraRaw) {
+                extraRaw.split(',').map(x => x.trim()).filter(Boolean).forEach(x => selected.push(x));
+            }
+            if (!selected.length) {
+                errBox.textContent = 'Centang minimal 1 kelas target (misal VIA / VIB) atau ketik kelas baru.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
             const res = await (await fetch('/api/admin/paket', {
                 method: 'POST',
                 headers: { ...authHeaders(), 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     judul_ujian: document.getElementById('paketJudulBaru').value,
                     mapel: document.getElementById('paketMapelBaru').value,
-                    kelas_target: document.getElementById('paketKelasBaru').value,
+                    kelas_list: selected,
                     durasi_menit: document.getElementById('paketDurasiBaru').value,
                     acak_soal: document.getElementById('paketAcakBaru').checked,
                 })
@@ -1105,6 +1183,72 @@
             document.getElementById('paketDurasiBaru').value = 60;
             document.getElementById('paketAcakBaru').checked = true;
             alert(`Paket "${res.paket.judul_ujian}" untuk kelas ${res.paket.kelas_target} (${res.paket.kode_kelas || 'SEMUA'}) berhasil dibuat! Token: ${res.paket.token_ujian}`);
+            loadKelas();
+            loadDashboard();
+        };
+
+        window.openEditPaket = (paketId) => {
+            const p = paketCache.find(x => x.id === paketId);
+            if (!p) return;
+            document.getElementById('editPaketErr').classList.add('hidden');
+            document.getElementById('editPaketId').value = p.id;
+            document.getElementById('editPaketJudul').value = p.judul_ujian;
+            document.getElementById('editPaketMapel').value = p.mapel;
+            document.getElementById('editPaketDurasi').value = p.durasi_menit;
+            document.getElementById('editPaketAcak').checked = Boolean(p.acak_soal);
+            document.getElementById('editPaketSyncSoal').checked = true;
+
+            const currentTargets = new Set(String(p.kelas_target || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean));
+            const wrap = document.getElementById('editPaketKelasChecklist');
+            wrap.innerHTML = kelasCache.map(k => `
+                <label class="kelas-chip" style="cursor:pointer;">
+                    <input type="checkbox" value="${esc(k.nama_kelas)}" ${currentTargets.has(k.nama_kelas.toUpperCase()) ? 'checked' : ''} />
+                    <span>${esc(k.nama_kelas)}</span>
+                    <span style="font-family:monospace;font-size:11px;color:#3730a3;">${esc(k.kode_kelas || '')}</span>
+                </label>
+            `).join('') + `
+                <label class="kelas-chip" style="cursor:pointer;background:#eef2ff;border-color:#c7d2fe;">
+                    <input type="checkbox" value="SEMUA" ${currentTargets.has('SEMUA') ? 'checked' : ''} />
+                    <span>SEMUA KELAS</span>
+                </label>
+            `;
+            document.getElementById('editPaketModal').classList.remove('hidden');
+        };
+
+        document.getElementById('btnCancelEditPaket').onclick = () => {
+            document.getElementById('editPaketModal').classList.add('hidden');
+        };
+
+        document.getElementById('formEditPaket').onsubmit = async (e) => {
+            e.preventDefault();
+            const errBox = document.getElementById('editPaketErr');
+            errBox.classList.add('hidden');
+            const id = document.getElementById('editPaketId').value;
+            const selected = [...document.querySelectorAll('#editPaketKelasChecklist input:checked')].map(i => i.value);
+            if (!selected.length) {
+                errBox.textContent = 'Centang minimal 1 kelas target.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            const res = await (await fetch(`/api/admin/paket/${id}`, {
+                method: 'PUT',
+                headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    judul_ujian: document.getElementById('editPaketJudul').value,
+                    mapel: document.getElementById('editPaketMapel').value,
+                    durasi_menit: document.getElementById('editPaketDurasi').value,
+                    acak_soal: document.getElementById('editPaketAcak').checked,
+                    kelas_list: selected,
+                    update_soal_kelas: document.getElementById('editPaketSyncSoal').checked,
+                })
+            })).json();
+            if (!res.success) {
+                errBox.textContent = res.message;
+                errBox.classList.remove('hidden');
+                return;
+            }
+            document.getElementById('editPaketModal').classList.add('hidden');
+            alert(`Paket diperbarui ke kelas: ${res.paket.kelas_target} (${res.updated_soal} soal ikut dipindahkan).`);
             loadKelas();
             loadDashboard();
         };

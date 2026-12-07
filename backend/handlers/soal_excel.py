@@ -7,7 +7,7 @@ from flask import Blueprint, request, jsonify, send_file
 from werkzeug.utils import secure_filename
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
-from db import get_db, UPLOAD_DIR, sync_tp, ensure_kelas
+from db import get_db, UPLOAD_DIR, sync_tp, ensure_kelas, resolve_kelas_list, soal_matches_kelas
 from handlers.auth import require_role
 
 soal_bp = Blueprint("soal_bp", __name__, url_prefix="/api/soal")
@@ -88,18 +88,24 @@ def hapus_tp_paket(tp_id):
 @require_role("ADMIN_GURU")
 def list_soal_paket(paket_id):
     kelas_filter = str(request.args.get("kelas", "")).strip()
-    sql = """
-        SELECT id, tipe_soal, pertanyaan, bobot_skor, ruang_lingkup, tujuan_pembelajaran, kelas, kode_kelas
-        FROM bank_soal
-        WHERE paket_id = ?
-    """
-    params = [paket_id]
-    if kelas_filter and kelas_filter.upper() != "SEMUA":
-        sql += " AND (UPPER(TRIM(COALESCE(kelas, ''))) = UPPER(TRIM(?)) OR UPPER(TRIM(COALESCE(kode_kelas, ''))) = UPPER(TRIM(?)))"
-        params.extend([kelas_filter, kelas_filter])
-    sql += " ORDER BY id DESC"
     with get_db() as conn:
-        rows = conn.execute(sql, params).fetchall()
+        rows = conn.execute(
+            """
+            SELECT id, tipe_soal, pertanyaan, bobot_skor, ruang_lingkup, tujuan_pembelajaran, kelas, kode_kelas
+            FROM bank_soal
+            WHERE paket_id = ?
+            ORDER BY id DESC
+            """,
+            (paket_id,),
+        ).fetchall()
+        if kelas_filter and kelas_filter.upper() != "SEMUA":
+            krow = conn.execute(
+                "SELECT nama_kelas, kode_kelas FROM kelas WHERE UPPER(nama_kelas) = UPPER(?) OR UPPER(kode_kelas) = UPPER(?)",
+                (kelas_filter, kelas_filter),
+            ).fetchone()
+            tk = krow["nama_kelas"] if krow else kelas_filter
+            tkk = krow["kode_kelas"] if krow else kelas_filter
+            rows = [r for r in rows if soal_matches_kelas(r["kelas"], r["kode_kelas"], tk, tkk, allow_universal=False)]
     return jsonify({"success": True, "soalList": [dict(r) for r in rows]})
 
 
@@ -133,6 +139,31 @@ def hapus_soal(soal_id):
     return jsonify({"success": True})
 
 
+def _delete_or_detach_kelas_from_soal(conn, rows, nama_k, kode_k):
+    """Hapus soal jika hanya milik kelas tersebut; jika dipakai multi-kelas (misal VIA, VIB), lepaskan kelas target saja."""
+    deleted = 0
+    detached = 0
+    tk_u = str(nama_k or "").strip().upper()
+    tkk_u = str(kode_k or "").strip().upper()
+    for r in rows:
+        if not soal_matches_kelas(r["kelas"], r["kode_kelas"], nama_k, kode_k, allow_universal=False):
+            continue
+        k_items = [x.strip() for x in str(r["kelas"] or "").split(",") if x.strip()]
+        kk_items = [x.strip() for x in str(r["kode_kelas"] or "").split(",") if x.strip()]
+        rem_k = [x for x in k_items if x.upper() != tk_u]
+        rem_kk = [x for x in kk_items if x.upper() != tkk_u]
+        if not rem_k and not rem_kk:
+            conn.execute("DELETE FROM bank_soal WHERE id = ?", (r["id"],))
+            deleted += 1
+        else:
+            conn.execute(
+                "UPDATE bank_soal SET kelas = ?, kode_kelas = ? WHERE id = ?",
+                (", ".join(rem_k), ",".join(rem_kk), r["id"]),
+            )
+            detached += 1
+    return deleted, detached
+
+
 @soal_bp.route("/hapus-semua/paket/<int:paket_id>", methods=["DELETE"])
 @require_role("ADMIN_GURU")
 def hapus_semua_soal_paket(paket_id):
@@ -148,21 +179,16 @@ def hapus_semua_soal_paket(paket_id):
             ).fetchone()
             nama_k = krow["nama_kelas"] if krow else kelas_filter
             kode_k = krow["kode_kelas"] if krow else kelas_filter
-            cur = conn.execute(
-                """
-                DELETE FROM bank_soal
-                WHERE paket_id = ?
-                  AND (UPPER(TRIM(COALESCE(kelas, ''))) = UPPER(TRIM(?))
-                       OR UPPER(TRIM(COALESCE(kode_kelas, ''))) = UPPER(TRIM(?)))
-                """,
-                (paket_id, nama_k, kode_k),
-            )
-            msg = f"{cur.rowcount} soal kelas '{nama_k}' pada paket '{paket['judul_ujian']}' berhasil dihapus."
+            rows = conn.execute("SELECT id, kelas, kode_kelas FROM bank_soal WHERE paket_id = ?", (paket_id,)).fetchall()
+            deleted, detached = _delete_or_detach_kelas_from_soal(conn, rows, nama_k, kode_k)
+            total_affected = deleted + detached
+            msg = f"{total_affected} soal kelas '{nama_k}' pada paket '{paket['judul_ujian']}' berhasil dihapus/dilepaskan."
         else:
             cur = conn.execute("DELETE FROM bank_soal WHERE paket_id = ?", (paket_id,))
+            total_affected = cur.rowcount
             msg = f"{cur.rowcount} soal pada paket '{paket['judul_ujian']}' berhasil dihapus semua."
         conn.commit()
-    return jsonify({"success": True, "deleted": cur.rowcount, "message": msg})
+    return jsonify({"success": True, "deleted": total_affected, "message": msg})
 
 
 @soal_bp.route("/hapus-semua/kelas", methods=["DELETE"])
@@ -173,7 +199,7 @@ def hapus_semua_soal_kelas():
     paket_id_param = str(data.get("paket_id") or request.args.get("paket_id") or "").strip()
 
     if not kelas_param or kelas_param.upper() == "SEMUA":
-        return jsonify({"success": False, "message": "Pilih kelas spesifik (misal Kelas 5 atau Kelas 6) untuk hapus global."}), 400
+        return jsonify({"success": False, "message": "Pilih kelas spesifik (misal VIA atau VIB) untuk hapus global."}), 400
 
     with get_db() as conn:
         krow = conn.execute(
@@ -183,25 +209,20 @@ def hapus_semua_soal_kelas():
         nama_k = krow["nama_kelas"] if krow else kelas_param
         kode_k = krow["kode_kelas"] if krow else kelas_param
 
-        sql = """
-            DELETE FROM bank_soal
-            WHERE (UPPER(TRIM(COALESCE(kelas, ''))) = UPPER(TRIM(?))
-                   OR (TRIM(COALESCE(kode_kelas, '')) != '' AND UPPER(TRIM(kode_kelas)) = UPPER(TRIM(?))))
-        """
-        params = [nama_k, kode_k]
         if paket_id_param.isdigit():
-            sql += " AND paket_id = ?"
-            params.append(int(paket_id_param))
-
-        cur = conn.execute(sql, params)
+            rows = conn.execute("SELECT id, kelas, kode_kelas FROM bank_soal WHERE paket_id = ?", (int(paket_id_param),)).fetchall()
+        else:
+            rows = conn.execute("SELECT id, kelas, kode_kelas FROM bank_soal").fetchall()
+        deleted, detached = _delete_or_detach_kelas_from_soal(conn, rows, nama_k, kode_k)
         conn.commit()
 
+    total_affected = deleted + detached
     return jsonify({
         "success": True,
-        "deleted": cur.rowcount,
+        "deleted": total_affected,
         "kelas": nama_k,
         "kode_kelas": kode_k,
-        "message": f"{cur.rowcount} soal untuk kelas {nama_k} ({kode_k}) berhasil dihapus.",
+        "message": f"{deleted} soal dihapus dan {detached} soal multi-kelas dilepaskan dari kelas {nama_k} ({kode_k})." if detached else f"{deleted} soal untuk kelas {nama_k} ({kode_k}) berhasil dihapus.",
     })
 
 
@@ -352,9 +373,9 @@ def simpan_soal_manual():
             return jsonify({"success": False, "message": "Paket ujian tidak ditemukan."}), 404
 
         if kelas_req and kelas_req.upper() != "SEMUA":
-            kelas_final, kode_kelas_final = ensure_kelas(conn, kelas_req)
-        elif str(paket["kelas_target"] or "").strip().upper() != "SEMUA" and "," not in str(paket["kelas_target"] or ""):
-            kelas_final, kode_kelas_final = ensure_kelas(conn, paket["kelas_target"])
+            kelas_final, kode_kelas_final = resolve_kelas_list(conn, kelas_req)
+        elif str(paket["kelas_target"] or "").strip().upper() != "SEMUA":
+            kelas_final, kode_kelas_final = resolve_kelas_list(conn, paket["kelas_target"])
         else:
             kelas_final, kode_kelas_final = "", ""
 
@@ -551,9 +572,9 @@ def import_excel(paket_id):
 
         default_kelas, default_kode_kelas = "", ""
         if kelas_form and kelas_form.upper() != "SEMUA":
-            default_kelas, default_kode_kelas = ensure_kelas(conn, kelas_form)
-        elif str(paket["kelas_target"] or "").strip().upper() != "SEMUA" and "," not in str(paket["kelas_target"] or ""):
-            default_kelas, default_kode_kelas = ensure_kelas(conn, paket["kelas_target"])
+            default_kelas, default_kode_kelas = resolve_kelas_list(conn, kelas_form)
+        elif str(paket["kelas_target"] or "").strip().upper() != "SEMUA":
+            default_kelas, default_kode_kelas = resolve_kelas_list(conn, paket["kelas_target"])
 
         if valid_rows:
             final_rows = []
@@ -562,7 +583,7 @@ def import_excel(paket_id):
                 if rl_final or tp_final:
                     synced_tp_set.add((rl_final, tp_final))
                 if r[9] and r[9].upper() != "SEMUA":
-                    k_final, kk_final = ensure_kelas(conn, r[9])
+                    k_final, kk_final = resolve_kelas_list(conn, r[9])
                 else:
                     k_final, kk_final = default_kelas, default_kode_kelas
                 final_rows.append((*r[:7], rl_final, tp_final, k_final, kk_final))

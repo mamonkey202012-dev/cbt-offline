@@ -97,19 +97,19 @@ def login_siswa():
             return jsonify({"success": False, "message": "Paket ujian sedang NONAKTIF."}), 403
 
         targets = [k.strip().upper() for k in str(paket["kelas_target"]).split(",") if k.strip()]
+        paket_kode_list = [k.strip().upper() for k in str(paket["kode_kelas"] or "").split(",") if k.strip()]
         stu_kelas = str(user["kelas"] or "").strip()
         krow = conn.execute(
             "SELECT kode_kelas FROM kelas WHERE UPPER(TRIM(nama_kelas)) = UPPER(?)",
             (stu_kelas,),
         ).fetchone()
         stu_kode_kelas = str(krow["kode_kelas"] or "").strip().upper() if krow else ""
-        paket_kode_kelas = str(paket["kode_kelas"] or "").strip().upper()
 
         allowed = (
             "SEMUA" in targets
             or stu_kelas.upper() in targets
             or (stu_kode_kelas and stu_kode_kelas in targets)
-            or (paket_kode_kelas and stu_kode_kelas and paket_kode_kelas == stu_kode_kelas)
+            or (stu_kode_kelas and stu_kode_kelas in paket_kode_list)
         )
         if not allowed:
             return jsonify({

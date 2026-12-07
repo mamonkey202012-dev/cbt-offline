@@ -5,7 +5,7 @@ import socket
 from flask import Blueprint, request, jsonify, send_file
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
-from db import get_db, ensure_kelas
+from db import get_db, ensure_kelas, resolve_kelas_list
 from handlers.auth import require_role
 from handlers.ujian import _hitung_penilaian_tp, kategori_nilai, get_soal_for_student
 
@@ -337,7 +337,7 @@ def tambah_paket():
     data = request.get_json(silent=True) or {}
     judul = str(data.get("judul_ujian", "")).strip()
     mapel = str(data.get("mapel", "")).strip()
-    kelas_raw = str(data.get("kelas_target", "")).strip()
+    kelas_input = data.get("kelas_list") if isinstance(data.get("kelas_list"), list) else data.get("kelas_target", "")
     try:
         durasi = max(5, int(data.get("durasi_menit", 60)))
     except Exception:
@@ -346,14 +346,11 @@ def tambah_paket():
 
     if not judul or not mapel:
         return jsonify({"success": False, "message": "Judul ujian dan mata pelajaran wajib diisi."}), 400
-    if not kelas_raw or kelas_raw == "-":
-        return jsonify({"success": False, "message": "Kelas target wajib dipilih (misal Kelas 5 atau Kelas 6)."}), 400
+    if not kelas_input or str(kelas_input).strip() == "-":
+        return jsonify({"success": False, "message": "Pilih minimal 1 kelas target (misal VIA, VIB, atau SEMUA)."}), 400
 
     with get_db() as conn:
-        if kelas_raw.upper() == "SEMUA":
-            kelas_final, kode_kelas_final = "SEMUA", ""
-        else:
-            kelas_final, kode_kelas_final = ensure_kelas(conn, kelas_raw)
+        kelas_final, kode_kelas_final = resolve_kelas_list(conn, kelas_input)
         kode_ujian = _gen_unique_kode_ujian(conn)
         token_ujian = _gen_unique_token(conn)
         cur = conn.execute(
@@ -380,6 +377,64 @@ def tambah_paket():
             "status_ujian": "AKTIF",
             "acak_soal": acak,
             "jumlah_soal": 0,
+        },
+    })
+
+
+@mon_bp.route("/paket/<int:paket_id>", methods=["PUT"])
+@require_role("ADMIN_GURU")
+def update_paket(paket_id):
+    data = request.get_json(silent=True) or {}
+    judul = str(data.get("judul_ujian", "")).strip()
+    mapel = str(data.get("mapel", "")).strip()
+    kelas_input = data.get("kelas_list") if isinstance(data.get("kelas_list"), list) else data.get("kelas_target", "")
+    update_soal_kelas = bool(data.get("update_soal_kelas", True))
+    try:
+        durasi = max(5, int(data.get("durasi_menit", 60)))
+    except Exception:
+        durasi = 60
+    acak = 1 if data.get("acak_soal", True) else 0
+
+    if not judul or not mapel:
+        return jsonify({"success": False, "message": "Judul ujian dan mata pelajaran wajib diisi."}), 400
+    if not kelas_input or str(kelas_input).strip() == "-":
+        return jsonify({"success": False, "message": "Pilih minimal 1 kelas target."}), 400
+
+    with get_db() as conn:
+        existing = conn.execute("SELECT id FROM paket_ujian WHERE id = ?", (paket_id,)).fetchone()
+        if not existing:
+            return jsonify({"success": False, "message": "Paket ujian tidak ditemukan."}), 404
+
+        kelas_final, kode_kelas_final = resolve_kelas_list(conn, kelas_input)
+        conn.execute(
+            """
+            UPDATE paket_ujian
+            SET judul_ujian = ?, mapel = ?, kelas_target = ?, kode_kelas = ?, durasi_menit = ?, acak_soal = ?
+            WHERE id = ?
+            """,
+            (judul, mapel, kelas_final, kode_kelas_final, durasi, acak, paket_id),
+        )
+        updated_soal = 0
+        if update_soal_kelas:
+            soal_kls = "" if kelas_final == "SEMUA" else kelas_final
+            cur = conn.execute(
+                "UPDATE bank_soal SET kelas = ?, kode_kelas = ? WHERE paket_id = ?",
+                (soal_kls, kode_kelas_final, paket_id),
+            )
+            updated_soal = cur.rowcount
+        conn.commit()
+
+    return jsonify({
+        "success": True,
+        "updated_soal": updated_soal,
+        "paket": {
+            "id": paket_id,
+            "judul_ujian": judul,
+            "mapel": mapel,
+            "kelas_target": kelas_final,
+            "kode_kelas": kode_kelas_final,
+            "durasi_menit": durasi,
+            "acak_soal": acak,
         },
     })
 

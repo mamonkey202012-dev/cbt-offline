@@ -3,7 +3,7 @@ import sqlite3
 from flask import Blueprint, request, jsonify, send_file
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
-from db import get_db, generate_kode_unik, generate_kode_kelas, ensure_kelas
+from db import get_db, generate_kode_unik, generate_kode_kelas, ensure_kelas, soal_matches_kelas
 from handlers.auth import require_role
 
 siswa_bp = Blueprint("siswa_bp", __name__, url_prefix="/api/siswa")
@@ -22,15 +22,22 @@ def list_kelas():
         rows = conn.execute(
             """
             SELECT k.id, k.kode_kelas, k.nama_kelas,
-                   (SELECT COUNT(*) FROM users u WHERE u.role = 'SISWA' AND UPPER(TRIM(u.kelas)) = UPPER(TRIM(k.nama_kelas))) AS jumlah_siswa,
-                   (SELECT COUNT(*) FROM bank_soal b
-                    WHERE (TRIM(COALESCE(b.kode_kelas, '')) != '' AND UPPER(TRIM(b.kode_kelas)) = UPPER(TRIM(COALESCE(k.kode_kelas, ''))))
-                       OR UPPER(TRIM(COALESCE(b.kelas, ''))) = UPPER(TRIM(k.nama_kelas))) AS jumlah_soal
+                   (SELECT COUNT(*) FROM users u WHERE u.role = 'SISWA' AND UPPER(TRIM(u.kelas)) = UPPER(TRIM(k.nama_kelas))) AS jumlah_siswa
             FROM kelas k
             ORDER BY k.nama_kelas ASC
             """
         ).fetchall()
-    return jsonify({"success": True, "kelasList": [dict(r) for r in rows]})
+        soal_tags = conn.execute("SELECT kelas, kode_kelas FROM bank_soal").fetchall()
+
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["jumlah_soal"] = sum(
+            1 for s in soal_tags
+            if soal_matches_kelas(s["kelas"], s["kode_kelas"], item["nama_kelas"], item["kode_kelas"], allow_universal=False)
+        )
+        result.append(item)
+    return jsonify({"success": True, "kelasList": result})
 
 
 @siswa_bp.route("/kelas", methods=["POST"])
