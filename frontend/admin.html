@@ -150,6 +150,7 @@
                         <p class="muted">Siswa dapat login menggunakan <b>Kode Unik</b> (atau NISN) beserta Password &amp; Token Ujian.</p>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button id="btnCetakKartu" type="button" class="btn btn-primary">Cetak Kartu Ujian (A4)</button>
                         <button id="btnExportSiswa" type="button" class="btn btn-emerald">Export Akun &amp; Kode (.xlsx)</button>
                         <button id="btnRefreshSiswa" type="button" class="btn btn-gray">Refresh</button>
                     </div>
@@ -821,6 +822,7 @@
                     <td style="font-family:monospace;">${esc(s.username_nisn)}</td>
                     <td style="font-family:monospace;color:#475569;">${esc(s.password)}</td>
                     <td style="white-space:nowrap;">
+                        <a class="btn btn-primary btn-sm" href="/kartu.html?kelas=${encodeURIComponent(s.kelas)}&q=${encodeURIComponent(s.kode_unik || s.username_nisn)}">Kartu</a>
                         <button type="button" class="btn btn-indigo btn-sm" onclick="openEditSiswa(${s.id})">Edit</button>
                         <button type="button" class="btn btn-rose btn-sm" onclick="hapusSiswa(${s.id})">Hapus</button>
                     </td>
@@ -977,6 +979,10 @@
             checkHealth();
         };
 
+        document.getElementById('btnCetakKartu').onclick = () => {
+            const kelas = document.getElementById('filterKelasSiswa').value || 'SEMUA';
+            window.location.href = `/kartu.html?kelas=${encodeURIComponent(kelas)}`;
+        };
         document.getElementById('btnExportSiswa').onclick = () => {
             const kelas = document.getElementById('filterKelasSiswa').value || 'SEMUA';
             window.location.href = `/api/siswa/export-akun?kelas=${encodeURIComponent(kelas)}&token=${encodeURIComponent(token)}`;

@@ -94,22 +94,28 @@ def hapus_kelas(kelas_id):
 def list_siswa():
     kelas_filter = str(request.args.get("kelas", "")).strip()
     q = str(request.args.get("q", "")).strip()
+    sort_mode = str(request.args.get("sort", "")).strip().lower()
 
     sql = """
         SELECT u.id, u.kode_unik, u.username_nisn, u.nama_lengkap, u.kelas, u.password,
+               COALESCE(k.kode_kelas, '') AS kode_kelas,
                (SELECT COUNT(*) FROM sesi_ujian_siswa s WHERE s.user_id = u.id) AS total_sesi
         FROM users u
+        LEFT JOIN kelas k ON UPPER(TRIM(k.nama_kelas)) = UPPER(TRIM(u.kelas))
         WHERE u.role = 'SISWA'
     """
     params = []
     if kelas_filter and kelas_filter.upper() != "SEMUA":
-        sql += " AND UPPER(TRIM(u.kelas)) = UPPER(TRIM(?))"
-        params.append(kelas_filter)
+        sql += " AND (UPPER(TRIM(u.kelas)) = UPPER(TRIM(?)) OR UPPER(TRIM(COALESCE(k.kode_kelas, ''))) = UPPER(TRIM(?)))"
+        params.extend([kelas_filter, kelas_filter])
     if q:
         like = f"%{q}%"
         sql += " AND (u.nama_lengkap LIKE ? OR u.kode_unik LIKE ? OR u.username_nisn LIKE ? OR u.kelas LIKE ?)"
         params.extend([like, like, like, like])
-    sql += " ORDER BY u.id DESC"
+    if sort_mode == "kelas":
+        sql += " ORDER BY u.kelas ASC, u.nama_lengkap ASC, u.kode_unik ASC"
+    else:
+        sql += " ORDER BY u.id DESC"
 
     with get_db() as conn:
         rows = conn.execute(sql, params).fetchall()

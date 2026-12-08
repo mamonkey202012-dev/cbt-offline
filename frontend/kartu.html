@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Cetak Kartu Peserta Ujian - CBT Offline</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <style>
+        .kartu-section {
+            margin-bottom: 24px;
+        }
+
+        .kelas-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #e0e7ff;
+            color: #1e3a8a;
+            border: 1px solid #c7d2fe;
+            border-radius: 10px;
+            padding: 8px 14px;
+            margin-bottom: 12px;
+            font-weight: 800;
+            font-size: 14px;
+        }
+
+        .kartu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
+        }
+
+        .kartu-item {
+            background: #fff;
+            border: 1.5px dashed #64748b;
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            break-inside: avoid;
+            page-break-inside: avoid;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .kartu-head {
+            background: #1e3a8a;
+            color: #fff;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .kartu-school {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            line-height: 1.25;
+        }
+
+        .kartu-sub {
+            font-size: 9.5px;
+            color: #bfdbfe;
+            line-height: 1.2;
+            margin-top: 1px;
+        }
+
+        .kartu-kelas-badge {
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: #fff;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 10.5px;
+            font-weight: 800;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        .kartu-body {
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 12px;
+        }
+
+        .kartu-row {
+            display: grid;
+            grid-template-columns: 92px 8px 1fr;
+            align-items: baseline;
+            line-height: 1.35;
+        }
+
+        .kartu-lbl {
+            color: #475569;
+            font-weight: 600;
+            font-size: 11px;
+        }
+
+        .kartu-val {
+            color: #0f172a;
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        .kartu-cred-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 7px 10px;
+            margin-top: 2px;
+        }
+
+        .kartu-cred-lbl {
+            font-size: 9.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #475569;
+            letter-spacing: 0.3px;
+        }
+
+        .kartu-cred-val {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 14px;
+            font-weight: 900;
+            color: #3730a3;
+            letter-spacing: 0.8px;
+        }
+
+        .kartu-token-bar {
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 11px;
+            color: #065f46;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .kartu-foot {
+            background: #f1f5f9;
+            border-top: 1px solid #e2e8f0;
+            padding: 6px 12px;
+            font-size: 10px;
+            color: #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 720px) {
+            .kartu-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 8mm;
+        }
+
+        @media print {
+            html, body {
+                background: #fff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            main.container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            .kartu-section {
+                margin-bottom: 0;
+            }
+
+            .kartu-section + .kartu-section {
+                break-before: page;
+                page-break-before: always;
+            }
+
+            .kelas-heading {
+                padding: 5px 10px;
+                margin-bottom: 6mm;
+                font-size: 12px;
+                border-radius: 6px;
+            }
+
+            .kartu-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 5mm !important;
+            }
+
+            .kartu-item {
+                border-width: 1px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="topbar topbar-blue no-print">
+        <div class="container topbar-inner">
+            <div>
+                <div style="font-weight:800;font-size:16px;">Cetak Kartu Peserta Ujian (Per Kelas)</div>
+                <div id="kartuSub" style="font-size:12px;color:#bfdbfe;">Otomatis dikelompokkan &amp; dipisah halaman tiap kelas (Kertas A4)</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button id="btnPrintNow" type="button" class="btn btn-emerald">Cetak / Simpan PDF (A4)</button>
+                <a href="/admin.html" class="btn btn-gray">&larr; Dasbor Admin</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" style="padding-top:18px;padding-bottom:40px;">
+        <!-- PANEL PENGATURAN CETAK -->
+        <section class="card no-print" style="margin-bottom:20px;display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div>
+                    <h3>Pengaturan Kartu Ujian</h3>
+                    <p class="muted">Jika memilih <b>Semua Kelas</b>, setiap ganti kelas otomatis dimulai pada halaman A4 baru agar tidak tercampur saat dibagikan.</p>
+                </div>
+                <span id="kartuCountBadge" class="badge badge-blue">0 Kartu Siap Cetak</span>
+            </div>
+
+            <div class="grid-3">
+                <div>
+                    <label class="label">Pilih Kelas</label>
+                    <select id="selKelasKartu" class="select">
+                        <option value="SEMUA">Semua Kelas (Pisah Halaman per Kelas)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="label">Cari Siswa Spesifik (Opsional)</label>
+                    <input id="searchKartu" class="input" placeholder="Ketik nama / kode unik..." />
+                </div>
+                <div>
+                    <label class="label">Paket Ujian di Kartu (Opsional)</label>
+                    <select id="selPaketKartu" class="select">
+                        <option value="">-- Tanpa Info Paket / Token --</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div>
+                    <label class="label">Nama Sekolah / Kop Kartu</label>
+                    <input id="inpKopSekolah" class="input" placeholder="Contoh: SDN 01 CONTOH" />
+                </div>
+                <div>
+                    <label class="label">Subjudul Ujian</label>
+                    <input id="inpKopSub" class="input" placeholder="Contoh: KARTU PESERTA UJIAN CBT • 2026" />
+                </div>
+                <div>
+                    <label class="label">Alamat Server LAN / Android</label>
+                    <input id="inpServerUrl" class="input" placeholder="http://192.168.x.x:5000" />
+                </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
+                <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                        <input id="chkShowToken" type="checkbox" /> Tampilkan Token Ujian di Kartu
+                    </label>
+                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                        <input id="chkShowUrl" type="checkbox" checked /> Tampilkan Alamat Server LAN
+                    </label>
+                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                        <input id="chkShowKelasHeader" type="checkbox" checked /> Tampilkan Header Pemisah Kelas
+                    </label>
+                </div>
+                <button id="btnPrintBottom" type="button" class="btn btn-indigo">Cetak Kartu Sekarang</button>
+            </div>
+        </section>
+
+        <!-- AREA PREVIEW & CETAK KARTU -->
+        <div id="kartuContainer">
+            <div class="card" style="text-align:center;color:#64748b;">Memuat data kartu ujian siswa...</div>
+        </div>
+    </main>
+
+    <script>
+        const adminToken = sessionStorage.getItem('cbt_admin_token');
+        if (!adminToken) window.location.href = '/login.html';
+        const authHeaders = () => ({ 'Authorization': 'Bearer ' + adminToken });
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        const params = new URLSearchParams(window.location.search);
+
+        let allSiswa = [];
+        let allPaket = [];
+
+        // Muat preferensi kop dari localStorage
+        const kopSekolahEl = document.getElementById('inpKopSekolah');
+        const kopSubEl = document.getElementById('inpKopSub');
+        const serverUrlEl = document.getElementById('inpServerUrl');
+        kopSekolahEl.value = localStorage.getItem('cbt_kartu_sekolah') || 'UJIAN SEKOLAH CBT OFFLINE';
+        kopSubEl.value = localStorage.getItem('cbt_kartu_sub') || 'KARTU PESERTA UJIAN • TAHUN PELAJARAN 2026/2027';
+
+        function savePrefs() {
+            localStorage.setItem('cbt_kartu_sekolah', kopSekolahEl.value.trim());
+            localStorage.setItem('cbt_kartu_sub', kopSubEl.value.trim());
+        }
+
+        function findPaketForSiswa(siswa, selectedPaketId) {
+            if (selectedPaketId) {
+                return allPaket.find(p => String(p.id) === String(selectedPaketId)) || null;
+            }
+            return null;
+        }
+
+        function renderCards() {
+            savePrefs();
+            const q = document.getElementById('searchKartu').value.trim().toLowerCase();
+            const selKelas = document.getElementById('selKelasKartu').value || 'SEMUA';
+            const selPaketId = document.getElementById('selPaketKartu').value || '';
+            const showToken = document.getElementById('chkShowToken').checked;
+            const showUrl = document.getElementById('chkShowUrl').checked;
+            const showKelasHeader = document.getElementById('chkShowKelasHeader').checked;
+
+            const sekolah = kopSekolahEl.value.trim() || 'UJIAN SEKOLAH CBT OFFLINE';
+            const subjudul = kopSubEl.value.trim() || 'KARTU PESERTA UJIAN';
+            const srvUrl = serverUrlEl.value.trim();
+
+            const filtered = allSiswa.filter(s => {
+                if (selKelas !== 'SEMUA' && String(s.kelas || '').trim().toUpperCase() !== selKelas.toUpperCase()) {
+                    return false;
+                }
+                if (q) {
+                    const hay = `${s.nama_lengkap} ${s.kode_unik} ${s.username_nisn} ${s.kelas}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            document.getElementById('kartuCountBadge').textContent = `${filtered.length} Kartu Siap Cetak`;
+            const wrap = document.getElementById('kartuContainer');
+            if (!filtered.length) {
+                wrap.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">Tidak ada data siswa untuk kelas / pencarian ini.</div>';
+                return;
+            }
+
+            // Kelompokkan berdasarkan kelas (agar tiap kelas terpisah rapi & ganti halaman saat print)
+            const groups = new Map();
+            filtered.forEach(s => {
+                const kName = String(s.kelas || '-').trim() || '-';
+                if (!groups.has(kName)) {
+                    groups.set(kName, { kelas: kName, kode_kelas: s.kode_kelas || '', items: [] });
+                }
+                groups.get(kName).items.push(s);
+            });
+
+            const paketObj = findPaketForSiswa(null, selPaketId);
+
+            let html = '';
+            groups.forEach(grp => {
+                const kodeKlsTag = grp.kode_kelas ? ` (${grp.kode_kelas})` : '';
+                html += `<section class="kartu-section">`;
+                if (showKelasHeader) {
+                    html += `
+                        <div class="kelas-heading">
+                            <span>KARTU PESERTA UJIAN — KELAS ${esc(grp.kelas)}${esc(kodeKlsTag)}</span>
+                            <span>${grp.items.length} Siswa</span>
+                        </div>
+                    `;
+                }
+                html += `<div class="kartu-grid">`;
+                grp.items.forEach((s, idx) => {
+                    const sameNisn = String(s.username_nisn || '').trim().toUpperCase() === String(s.kode_unik || '').trim().toUpperCase();
+                    const noPeserta = String(idx + 1).padStart(2, '0');
+                    html += `
+                        <article class="kartu-item">
+                            <div class="kartu-head">
+                                <div>
+                                    <div class="kartu-school">${esc(sekolah)}</div>
+                                    <div class="kartu-sub">${esc(subjudul)}</div>
+                                </div>
+                                <div class="kartu-kelas-badge">
+                                    <div>${esc(s.kelas)}</div>
+                                    ${s.kode_kelas ? `<div style="font-size:9px;opacity:0.9;font-family:monospace;">${esc(s.kode_kelas)}</div>` : ''}
+                                </div>
+                            </div>
+                            <div class="kartu-body">
+                                <div class="kartu-row">
+                                    <span class="kartu-lbl">Nama Peserta</span><span>:</span>
+                                    <span class="kartu-val" style="font-size:13px;">${esc(s.nama_lengkap)}</span>
+                                </div>
+                                <div class="kartu-row">
+                                    <span class="kartu-lbl">Kelas / No.</span><span>:</span>
+                                    <span class="kartu-val">${esc(s.kelas)} &bull; Urut #${noPeserta}</span>
+                                </div>
+                                ${!sameNisn ? `
+                                <div class="kartu-row">
+                                    <span class="kartu-lbl">NISN</span><span>:</span>
+                                    <span class="kartu-val" style="font-family:monospace;">${esc(s.username_nisn)}</span>
+                                </div>` : ''}
+
+                                <div class="kartu-cred-box">
+                                    <div>
+                                        <div class="kartu-cred-lbl">Kode Unik Login</div>
+                                        <div class="kartu-cred-val">${esc(s.kode_unik || s.username_nisn)}</div>
+                                    </div>
+                                    <div>
+                                        <div class="kartu-cred-lbl">Password</div>
+                                        <div class="kartu-cred-val" style="color:#0f172a;">${esc(s.password)}</div>
+                                    </div>
+                                </div>
+
+                                ${paketObj ? `
+                                <div class="kartu-token-bar">
+                                    <span><b>${esc(paketObj.judul_ujian)}</b> (${esc(paketObj.mapel)})</span>
+                                    ${showToken ? `<span style="font-family:monospace;font-weight:900;font-size:12px;">TOKEN: ${esc(paketObj.token_ujian)}</span>` : ''}
+                                </div>` : ''}
+                            </div>
+                            <div class="kartu-foot">
+                                <span>${showUrl && srvUrl ? `Link Ujian: <b style="font-family:monospace;">${esc(srvUrl)}</b>` : 'Login pakai Kode Unik &amp; Password di atas'}</span>
+                                <span style="color:#64748b;">Jangan hilangkan kartu ini</span>
+                            </div>
+                        </article>
+                    `;
+                });
+                html += `</div></section>`;
+            });
+
+            wrap.innerHTML = html;
+        }
+
+        async function init() {
+            const meRes = await fetch('/api/auth/me', { headers: authHeaders() });
+            const me = await meRes.json();
+            if (!me.valid || me.user.role !== 'ADMIN_GURU') {
+                sessionStorage.clear(); window.location.href = '/login.html'; return;
+            }
+
+            const [kRes, sRes, dRes, nRes] = await Promise.all([
+                fetch('/api/siswa/kelas', { headers: authHeaders() }),
+                fetch('/api/siswa?sort=kelas', { headers: authHeaders() }),
+                fetch('/api/admin/dashboard', { headers: authHeaders() }),
+                fetch('/api/network-info'),
+            ]);
+            const kData = await kRes.json();
+            const sData = await sRes.json();
+            const dData = await dRes.json();
+            const nData = await nRes.json();
+
+            allSiswa = sData.siswaList || [];
+            allPaket = dData.paketList || [];
+
+            if (nData.success && nData.primary_url) {
+                serverUrlEl.value = nData.primary_url;
+            }
+
+            const selKelas = document.getElementById('selKelasKartu');
+            selKelas.innerHTML = '<option value="SEMUA">Semua Kelas (Pisah Halaman per Kelas)</option>' +
+                (kData.kelasList || []).map(k =>
+                    `<option value="${esc(k.nama_kelas)}">${esc(k.nama_kelas)} [${esc(k.kode_kelas || '-')}] (${k.jumlah_siswa} siswa)</option>`
+                ).join('');
+
+            const initialKelas = params.get('kelas') || 'SEMUA';
+            if ([...selKelas.options].some(o => o.value.toUpperCase() === initialKelas.toUpperCase())) {
+                const matchOpt = [...selKelas.options].find(o => o.value.toUpperCase() === initialKelas.toUpperCase());
+                selKelas.value = matchOpt.value;
+            }
+            const initialQ = params.get('q') || '';
+            if (initialQ) {
+                document.getElementById('searchKartu').value = initialQ;
+            }
+
+            const selPaket = document.getElementById('selPaketKartu');
+            selPaket.innerHTML = '<option value="">-- Tanpa Info Paket / Token --</option>' +
+                allPaket.map(p =>
+                    `<option value="${p.id}">${esc(p.judul_ujian)} • ${esc(p.kelas_target)} (Token: ${esc(p.token_ujian)})</option>`
+                ).join('');
+
+            renderCards();
+        }
+
+        ['selKelasKartu', 'selPaketKartu', 'chkShowToken', 'chkShowUrl', 'chkShowKelasHeader'].forEach(id => {
+            document.getElementById(id).onchange = renderCards;
+        });
+        ['searchKartu', 'inpKopSekolah', 'inpKopSub', 'inpServerUrl'].forEach(id => {
+            document.getElementById(id).oninput = renderCards;
+        });
+        document.getElementById('btnPrintNow').onclick = () => window.print();
+        document.getElementById('btnPrintBottom').onclick = () => window.print();
+
+        init();
+    </script>
+</body>
+
+</html>
